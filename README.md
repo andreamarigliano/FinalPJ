@@ -40,7 +40,7 @@ cd ~/FinalPJ/docker
 bash docker_connect.sh cw1_cont
 ```
 
-In that container terminal, run the first cycle (magenta sample -> green compartment A):
+In that container terminal, run the full two-sample mission with a single command:
 
 ```bash
 cd ~/ros2_ws/src
@@ -48,17 +48,9 @@ source install/setup.bash
 ros2 run sample_library_bringup dock_mission.py --deposit
 ```
 
-Watch the mobile approach the bench. The arm checks its parked pose and can ask the mobile to adjust. Once the mobile is in position, the UR5e picks up the magenta sample, deposits it in the green storage compartment (`sample_storage`), and retreats directly to HOME. The mobile then reverses 70 cm, returns with Nav2 to the loading point (`RITORNO COMPLETATO`), and automatically spawns a yellow sample (`library_sample_b`) on the tray.
+Watch the mobile approach the bench. The arm checks its parked pose and asks the mobile to adjust. Once aligned, the UR5e picks up the magenta sample, deposits it in the green storage compartment (`sample_storage`), and retreats directly to HOME. The mobile reverses 70 cm, returns with Nav2 to the loading point, automatically spawns a yellow sample (`library_sample_b`) centered on the tray, and **automatically launches Cycle 2** to classify and sort the yellow sample into the blue compartment (`sample_storage_b`), ending back at the loading point (`MISSIONE COMPLETA`).
 
-Without restarting Gazebo, run the second cycle (yellow sample -> blue compartment B):
-
-```bash
-ros2 run sample_library_bringup dock_mission.py --deposit --no-reload
-```
-
-The overhead camera detects and classifies the yellow sample, the UR5e sorts it into the blue storage compartment (`sample_storage_b`) and returns to HOME, and the mobile returns to the loading point.
-
-To restart the full two-sample demo from scratch, stop the launch with **Ctrl+C**, start Gazebo again with the same launch command, then rerun the missions.
+To run only a single cycle without reloading, add `--no-reload`. To restart the full demo from scratch, stop the launch with **Ctrl+C**, start Gazebo again with the same launch command, then rerun the mission.
 
 ## 4. Map the environment with SLAM
 

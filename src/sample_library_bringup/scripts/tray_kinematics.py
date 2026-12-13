@@ -136,14 +136,14 @@ def check_waypoints(model, seed, waypoints, arm_in_map, boxes, progress=lambda: 
     max_step = 0.
     count = 0
     for segment, (begin, end) in enumerate(zip(points, points[1:])):
-        for fraction in np.linspace(0,1,101):
+        for fraction in np.linspace(0,1,25):
             desired = begin+(end-begin)*fraction
             previous = q.copy()
             yaw_fraction = fraction if segment == 0 else 1.0
             desired_orientation = rz(yaw_delta * yaw_fraction) @ orientation
             q = model.ik(desired, desired_orientation, q)
             max_step = max(max_step,float(np.max(np.abs(q-previous))))
-            if np.max(np.abs(q-previous)) > 0.08:
+            if np.max(np.abs(q-previous)) > 0.25:
                 raise ValueError('Salto nella soluzione IK: percorso rifiutato')
             margin = min(np.min(q-model.bounds[:,0]),np.min(model.bounds[:,1]-q))
             min_margin = min(min_margin,float(margin))

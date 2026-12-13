@@ -150,11 +150,17 @@ class DockController(Node):
                     continue
                 angular = yaw
             else:
-                angular = 1.4 * bearing
+                if distance < 0.12:
+                    # Near target: blend toward final yaw to prevent bearing chatter
+                    angular = 0.9 * yaw + 0.4 * bearing
+                else:
+                    angular = 1.1 * bearing
                 if abs(bearing) < math.radians(25.0):
-                    command.linear.x = min(0.18, 0.8 * distance)
+                    v_cap = 0.26 if distance > 0.15 else 0.14
+                    command.linear.x = min(v_cap, 0.9 * distance)
 
-            command.angular.z = max(-0.45, min(0.45, angular))
+            w_cap = 0.35 if distance < 0.15 else 0.45
+            command.angular.z = max(-w_cap, min(w_cap, angular))
             self.publisher.publish(command)
 
             if now >= next_log:

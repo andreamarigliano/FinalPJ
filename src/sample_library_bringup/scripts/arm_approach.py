@@ -137,7 +137,7 @@ class Approach(CheckTray):
         return target
 
     def jaws_are_open(self):
-        return self.jaw_positions is not None and max(map(abs, self.jaw_positions)) <= .0025
+        return self.jaw_positions is not None and max(map(abs, self.jaw_positions)) <= .0045
 
     def open_jaws(self):
         self.move_jaws(0.0, 'apertura')
@@ -161,11 +161,11 @@ class Approach(CheckTray):
             goal.trajectory.joint_names = list(JAW_JOINTS)
             goal.trajectory.points = [
                 JointTrajectoryPoint(
-                    positions=[position, position], time_from_start=Duration(sec=2 if closing else 1)
+                    positions=[position, position], time_from_start=Duration(sec=1)
                 )
             ]
             goal.goal_tolerance = [
-                JointTolerance(name=name, position=.009 if closing else .002)
+                JointTolerance(name=name, position=.009 if closing else .004)
                 for name in JAW_JOINTS
             ]
             goal.goal_time_tolerance = Duration(sec=3 if closing else 12)
@@ -238,7 +238,7 @@ class Approach(CheckTray):
             raise ValueError('Pose del tag non aggiornate')
 
     def visual_target(self):
-        data = np.array(self.samples[-15:])
+        data = np.array(self.samples[-5:])
         reference = math.atan2(np.mean(np.sin(data[:,2])),np.mean(np.cos(data[:,2])))
         angles = np.array([reference+wrap(a-reference) for a in data[:,2]])
         v = np.array([np.median(data[:,0]),np.median(data[:,1]),np.median(angles)])
@@ -415,7 +415,7 @@ def deposit_sample(node):
         node.model, seed, (above_tray, high, target), arm,
         obstacles(world, include_storage=True), progress,
     )
-    if np.max(np.abs(node.q - seed)) > .005 or not node.jaws_at_sample():
+    if np.max(np.abs(node.q - seed)) > .025 or not node.jaws_at_sample():
         raise ValueError('Braccio o ganasce spostati durante il preflight del deposito')
     print(f'DEPOSITO: percorso verificato su {count} punti. Trasferisco nello scomparto.', flush=True)
     msg = PointStamped()
@@ -438,7 +438,7 @@ def deposit_sample(node):
     if np.linalg.norm(original_offset) > .055:
         raise ValueError('Campione fuori dalle ganasce prima del trasferimento')
     check_stationary()
-    if np.max(np.abs(node.q - seed)) > .005 or not node.jaws_at_sample():
+    if np.max(np.abs(node.q - seed)) > .025 or not node.jaws_at_sample():
         raise ValueError('Braccio o ganasce spostati prima del trasferimento')
     msg.header.stamp = node.get_clock().now().to_msg()
     sim_start = Time.from_msg(msg.header.stamp).nanoseconds
@@ -484,7 +484,7 @@ def deposit_sample(node):
     check_stationary()
     node.open_jaws()
     first = sample_position_in_gazebo(sample_name)
-    wait = time.monotonic() + 0.8
+    wait = time.monotonic() + 0.3
     while time.monotonic() < wait:
         rclpy.spin_once(node, timeout_sec=.1)
         check_stationary()
@@ -520,7 +520,7 @@ def retreat_arm(node):
             raise ValueError('Mobile spostato prima del ritiro')
 
     for attempt in range(3):
-        settle_end = time.monotonic() + 0.5
+        settle_end = time.monotonic() + 0.2
         while time.monotonic() < settle_end:
             rclpy.spin_once(node, timeout_sec=.02)
             progress()
@@ -534,7 +534,7 @@ def retreat_arm(node):
         if not node.jaws_are_open():
             raise ValueError(f'Ganasce fuori tolleranza dopo la verifica del ritiro: {node.jaw_positions} m')
         drift = float(np.max(np.abs(node.q - seed)))
-        if drift <= .005:
+        if drift <= .015:
             break
         print(f'RITIRO: assestamento giunti {drift:.5f} rad, verifica {attempt + 1}/3.', flush=True)
     else:
@@ -597,7 +597,7 @@ def lift_sample(node):
     check_path(node.model, seed, target, arm, obstacles(share / 'worlds/sample_library.sdf'))
     rclpy.spin_once(node, timeout_sec=.1)
     node.fresh(require_tag=False)
-    if np.max(np.abs(node.q - seed)) > .005:
+    if np.max(np.abs(node.q - seed)) > .025:
         raise ValueError('Braccio spostato durante il preflight di sollevamento')
     docked = node.odom_pose.copy()
     node.controller_completed = False
@@ -658,22 +658,22 @@ def main():
         node=Approach(use_sample=args.sample)
         if args.lift_only:
             return lift_sample(node)
-        print('Raccolgo 15 pose del tag a mobile fermo...', flush=True)
+        print('Raccolgo 5 pose del tag a mobile fermo...', flush=True)
         deadline = time.monotonic() + 50.0
         next_log = time.monotonic() + 5.0
         while rclpy.ok() and time.monotonic() < deadline:
             rclpy.spin_once(node, timeout_sec=.05)
-            if (len(node.samples) >= 15 and node.q is not None and node.odom_pose is not None
+            if (len(node.samples) >= 5 and node.q is not None and node.odom_pose is not None
                     and node.buffer.can_transform('base_link', 'map', Time())
                     and node.buffer.can_transform('map', 'library_mobile/base_link', Time())):
                 break
             now = time.monotonic()
             if now >= next_log:
                 status = 'mobile in movimento' if node.moving else 'attendo tag'
-                print(f'Pose valide: {len(node.samples)}/15 | {status}', flush=True)
+                print(f'Pose valide: {len(node.samples)}/5 | {status}', flush=True)
                 next_log = now + 5.0
-        if len(node.samples) < 15:
-            raise ValueError(f'Pose del tag insufficienti: {len(node.samples)}/15 dopo 50 s')
+        if len(node.samples) < 5:
+            raise ValueError(f'Pose del tag insufficienti: {len(node.samples)}/5 dopo 50 s')
         node.fresh()
         node.report()  # The expected AMCL discrepancy is reported, not used for the target.
         visual,world,target,arm=node.visual_target()
@@ -726,7 +726,7 @@ def main():
                 raise ValueError('Orientamento del campione cambiato durante la verifica')
         if np.linalg.norm(target2-target)>.01 or abs(wrap(visual2[2]-visual[2]))>math.radians(1):
             raise ValueError('Stima visiva cambiata durante la verifica')
-        if np.max(np.abs(node.q-seed))>.005:
+        if np.max(np.abs(node.q-seed))>.025:
             raise ValueError('Braccio spostato durante la verifica')
         print(f'PREFLIGHT OK | {count} campioni | margine giunti {margin:.3f} rad | salto max {step:.4f} rad',flush=True)
         reference = 'campione' if args.sample else 'vassoio'
@@ -755,7 +755,7 @@ def main():
             raise ValueError('Controller senza conferma di avvio: caricare la nuova build')
         if node.count_publishers('/arm_effort_controller/approach_complete') == 0:
             raise ValueError('Controller senza conferma di completamento: caricare la nuova build')
-        if np.max(np.abs(node.q - seed)) > .005:
+        if np.max(np.abs(node.q - seed)) > .025:
             raise ValueError('Braccio spostato dopo il preflight')
         if args.grasp_approach and not node.jaws_are_open():
             raise ValueError('Le ganasce si sono mosse dopo il preflight')

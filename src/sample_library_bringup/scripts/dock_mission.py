@@ -84,25 +84,26 @@ def run_mission(node, *, collaborate=True, grasp_approach=False, pick=False, dep
         if arm_result == 0 and deposit:
             logger.info("Deposito riuscito. Il mobile avvia il disimpegno dalla postazione.")
             return finish_deposit(node, navigator, reload_sample_name=reload_sample_name)
-        if arm_result != DOCK_CORRECTION_REQUIRED:
-            return arm_result
+        for correction_attempt in range(2):
+            if arm_result != DOCK_CORRECTION_REQUIRED:
+                return arm_result
 
-        logger.info("Il braccio ha chiesto una correzione. Avvio il docking locale di precisione.")
-        controller = subprocess.Popen(
-            ["ros2", "run", "sample_library_bringup", "dock_controller.py",
-             "--ros-args", "-p", "position_tolerance:=0.025", "-p", "yaw_tolerance_deg:=2.5"],
-            start_new_session=True,
-        )
-        dock_result = controller.wait()
-        if dock_result != 0:
-            return dock_result
+            logger.info(f"Il braccio ha chiesto una correzione ({correction_attempt + 1}/2). Avvio il docking locale di precisione.")
+            controller = subprocess.Popen(
+                ["ros2", "run", "sample_library_bringup", "dock_controller.py",
+                 "--ros-args", "-p", "position_tolerance:=0.025", "-p", "yaw_tolerance_deg:=2.5"],
+                start_new_session=True,
+            )
+            dock_result = controller.wait()
+            if dock_result != 0:
+                return dock_result
 
-        logger.info("Mobile fermo dopo la correzione. Il braccio misura nuovamente il campione.")
-        controller = subprocess.Popen(approach_command, start_new_session=True)
-        arm_result = controller.wait()
-        if arm_result == 0 and deposit:
-            logger.info("Deposito riuscito. Il mobile avvia il disimpegno dalla postazione.")
-            return finish_deposit(node, navigator, reload_sample_name=reload_sample_name)
+            logger.info("Mobile fermo dopo la correzione. Il braccio misura nuovamente il campione.")
+            controller = subprocess.Popen(approach_command, start_new_session=True)
+            arm_result = controller.wait()
+            if arm_result == 0 and deposit:
+                logger.info("Deposito riuscito. Il mobile avvia il disimpegno dalla postazione.")
+                return finish_deposit(node, navigator, reload_sample_name=reload_sample_name)
         return arm_result
 
     finally:
@@ -204,7 +205,7 @@ def reload_sample(node, sample_name="library_sample_b", x=-2.0, y=0.0, z=0.282):
         logger.error(f"Eccezione durante la generazione del campione: {exc}")
         return 1
 
-    time.sleep(0.8)
+    time.sleep(0.4)
     try:
         pos = sample_position_in_gazebo(sample_name)
         logger.info(f"RICARICA COMPLETATA: campione {sample_name} posizionato sul vassoio a [{pos[0]:.3f}, {pos[1]:.3f}, {pos[2]:.3f}] m.")
@@ -277,7 +278,7 @@ def undock_mobile(node):
                 logger.info(f"DISIMPEGNO COMPLETATO: {retreat:.3f} m misurati in retromarcia.")
                 return 0
             command = Twist()
-            command.linear.x = -min(.28, max(.06, .9 * (.70 - retreat)))
+            command.linear.x = -min(.45, max(.08, 1.2 * (.70 - retreat)))
             publisher.publish(command)
         logger.error("Disimpegno interrotto: distanza non raggiunta entro il limite.")
         return 1
@@ -317,11 +318,25 @@ def main():
         parameter_overrides=[Parameter("use_sim_time", value=True)],
     )
     try:
-        return run_mission(
+        result = run_mission(
             node, collaborate=not args.dock_only,
             grasp_approach=args.grasp_approach, pick=args.pick, deposit=args.deposit,
             resume_docked=args.resume_docked, reload_sample_name=reload_name,
         )
+        if result == 0 and args.deposit and reload_name is not None:
+            node.get_logger().info(
+                "=== AVVIO AUTOMATICO CICLO 2 (campione ricaricato -> scomparto B) ==="
+            )
+            result = run_mission(
+                node, collaborate=not args.dock_only,
+                grasp_approach=args.grasp_approach, pick=args.pick, deposit=True,
+                resume_docked=False, reload_sample_name=None,
+            )
+            if result == 0:
+                node.get_logger().info(
+                    "=== MISSIONE COMPLETA: ENTRAMBI I CAMPIONI SMISTATI CON SUCCESSO! ==="
+                )
+        return result
     except KeyboardInterrupt:
         node.get_logger().info("Missione interrotta.")
         return 130
