@@ -6,12 +6,16 @@ A mobile robot delivers samples to a workbench in Gazebo. An overhead camera loc
 
 The Dockerfile and helper scripts are included in `docker/`. The commands below assume the repository is cloned at `~/FinalPJ`.
 
-On the PC, open a terminal and run:
+On the PC, open a terminal **in HOME** and run:
+
+```bash
+git clone https://github.com/andreamarigliano/FinalPJ
+```
 
 ```bash
 cd ~/FinalPJ/docker
-bash docker_build_image.sh cw1
-bash docker_run_container.sh cw1 cw1_cont FinalPJ
+./docker_build_image.sh cw1
+./docker_run_container.sh cw1 cw1_cont FinalPJ
 ```
 
 Build the image the first time or after changing `docker/Dockerfile`. If `cw1_cont` is already running with `FinalPJ` mounted, continue from its terminal.
