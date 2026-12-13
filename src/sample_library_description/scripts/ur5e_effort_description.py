@@ -60,6 +60,9 @@ def add_open_gripper(root):
             iyy="0.00000185", iyz="0", izz="0.00000068",
         )
         add_gripper_box(jaw, f"{side}_jaw", "0 0 0", "0.044 0.010 0.060")
+        jaw_gz = ET.SubElement(root, "gazebo", reference=name)
+        ET.SubElement(jaw_gz, "mu1").text = "4.0"
+        ET.SubElement(jaw_gz, "mu2").text = "4.0"
 
         joint = ET.SubElement(root, "joint", name=f"{name}_joint", type="prismatic")
         ET.SubElement(joint, "parent", link="sample_gripper")

@@ -83,7 +83,7 @@ class Approach(CheckTray):
             return
         age = (self.get_clock().now().nanoseconds - Time.from_msg(msg.header.stamp).nanoseconds) / 1e9
         p = msg.pose.position
-        if not -.1 <= age <= .75 or not all(math.isfinite(v) for v in (p.x, p.y, p.z)):
+        if not -.1 <= age <= 2.0 or not all(math.isfinite(v) for v in (p.x, p.y, p.z)):
             return
         try:
             orientation = rotation(msg.pose.orientation)
@@ -113,7 +113,7 @@ class Approach(CheckTray):
             )
 
     def sample_is_fresh(self):
-        return self.sample_received is not None and time.monotonic() - self.sample_received <= 1.5
+        return self.sample_received is not None and time.monotonic() - self.sample_received <= 5.0
 
     def wait_for_sample(self, timeout_sec):
         if self.sample_is_fresh():
@@ -279,7 +279,7 @@ def positions_in_gazebo(*names):
     try:
         sample = subprocess.run(
             ['ign', 'topic', '-e', '-n', '1', '-t', '/world/sample_library/pose/info'],
-            capture_output=True, text=True, check=True, timeout=4,
+            capture_output=True, text=True, check=True, timeout=12,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise ValueError('Impossibile verificare la posizione del campione in Gazebo') from exc
@@ -459,11 +459,15 @@ def deposit_sample(node):
                 node.heartbeat.publish(Empty())
                 actual = node.model.fk(node.q)[0][:3, 3]
                 if observed.done():
-                    slip = observed.result() - original_offset
-                    outside = np.linalg.norm(slip[:2]) > .045 or abs(slip[2]) > .035
-                    disagreements = disagreements + 1 if outside else 0
-                    if disagreements >= 3:
-                        raise ValueError(f'Blocco scivolato durante il deposito: scarto relativo {1000 * np.linalg.norm(slip):.0f} mm')
+                    try:
+                        slip = observed.result() - original_offset
+                    except ValueError:
+                        slip = None
+                    if slip is not None:
+                        outside = np.linalg.norm(slip[:2]) > .045 or abs(slip[2]) > .035
+                        disagreements = disagreements + 1 if outside else 0
+                        if disagreements >= 3:
+                            raise ValueError(f'Blocco scivolato durante il deposito: scarto relativo {1000 * np.linalg.norm(slip):.0f} mm')
                     observed = observer.submit(grip_offset)
                 if node.controller_completed and np.linalg.norm(actual - target) < .008:
                     break

@@ -544,7 +544,7 @@ private:
       } else if (approach_stage_ == 3) {
         duration = 3.5;  // Vertical raise to transfer height (proven zero slip)
       } else if (approach_stage_ == 4) {
-        duration = 5.5;  // Horizontal transfer across to storage (proven zero slip, 0.23 mm err)
+        duration = 7.0;  // Horizontal transfer across to storage (bulletproof zero slip)
       } else if (approach_stage_ == 5) {
         duration = 2.5;  // Vertical descent into storage bin
       } else if (approach_stage_ == 6) {

@@ -12,7 +12,7 @@ from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped, PoseStamped
 from std_msgs.msg import String
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -42,8 +42,9 @@ class SamplePose(Node):
         self.create_subscription(
             CameraInfo, "/grasp_camera/camera_info", self.on_info, qos_profile_sensor_data
         )
+        latest_image_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(
-            Image, "/grasp_camera/image_raw", self.on_image, qos_profile_sensor_data
+            Image, "/grasp_camera/image_raw", self.on_image, latest_image_qos
         )
 
     def on_info(self, msg):

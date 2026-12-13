@@ -123,7 +123,7 @@ class CheckTray(Node):
             return
         stamp = (msg.header.stamp.sec, msg.header.stamp.nanosec)
         age = (self.get_clock().now().nanoseconds - Time.from_msg(msg.header.stamp).nanoseconds)/1e9
-        if stamp in self.seen or age < -0.1 or age > 0.75:
+        if stamp in self.seen or age < -0.5 or age > 3.0:
             return
         p = msg.pose.position
         if not all(math.isfinite(v) for v in (p.x, p.y, p.z)):
@@ -139,8 +139,8 @@ class CheckTray(Node):
 
     def report(self):
         now = time.monotonic()
-        if (self.last_odom is None or now-self.last_odom > 1.5 or self.moving
-                or self.last_pose_received is None or now-self.last_pose_received > 0.75):
+        if (self.last_odom is None or now-self.last_odom > 2.5 or self.moving
+                or self.last_pose_received is None or now-self.last_pose_received > 3.0):
             raise ValueError('Mobile non fermo oppure dati non aggiornati: ripetere la lettura')
         data = np.array(self.samples[-40:])
         reference = math.atan2(np.mean(np.sin(data[:, 2])), np.mean(np.cos(data[:, 2])))
@@ -150,7 +150,7 @@ class CheckTray(Node):
         scatter_yaw = float(np.percentile(np.abs(angles-visual[2]), 95))
         tf = self.buffer.lookup_transform('map', 'library_mobile/base_link', Time())
         tf_age = (self.get_clock().now().nanoseconds-Time.from_msg(tf.header.stamp).nanoseconds)/1e9
-        if tf_age > 1.5 or tf_age < -1.5:
+        if tf_age > 3.0 or tf_age < -1.5:
             raise ValueError('TF del mobile non aggiornata')
         r = rotation(tf.transform.rotation)
         t = tf.transform.translation

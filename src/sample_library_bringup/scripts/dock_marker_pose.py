@@ -7,7 +7,7 @@ import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
 
 
@@ -55,8 +55,9 @@ class DockMarkerPose(Node):
             CameraInfo, "/dock_camera/camera_info",
             self.on_camera_info, qos_profile_sensor_data,
         )
+        latest_image_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(
-            Image, "/dock_camera/image_raw", self.on_image, qos_profile_sensor_data,
+            Image, "/dock_camera/image_raw", self.on_image, latest_image_qos,
         )
         self.get_logger().info("Cerco Original ArUco ID 7.")
 
